@@ -31,7 +31,7 @@ Java OOP project: a console application for a civil services office in Hilla. It
 ## 1. What the program does
 * **Officer login:** Officers sign in with their ID and password. The head officer can add new officers and view everyone's activity.
 * **Citizen registration:** The system assigns each citizen a numeric ID automatically and records name, age, and disability status.
-* **Requests & document check:** Supports National ID, Passport (normal or urgent), and Certificate (birth or marriage). It blocks duplicate open requests, enforces age 15+ for marriage certificates, lists the required papers, and refuses the request if anything is missing.
+* **Requests & document check:** Supports National ID, Passport (normal or urgent), and Certificate (birth or marriage). It blocks duplicate open requests, enforces age 18+ for marriage certificates, lists the required papers, and refuses the request if anything is missing.
 * **Priority queue:** Gives citizens a daily queue number and calls the next person based on priority first, then arrival order. Giving a queue number also starts the citizen's requests for the day.
 * **Stage tracking & day progression:** Requests move through `received -> in progress -> ready -> delivered`. Starting the next day resets the queue, prints the daily report, and automatically advances started requests based on elapsed days (up to `ready`), printing a pickup message when a request becomes ready.
 * **Fees, ready dates & search:** Shows the fee (IQD) and expected ready date, and lets officers search by citizen ID or request number.
@@ -267,7 +267,7 @@ classDiagram
 | Certificate (birth) | 2,000 | 2 | Hospital birth notification, ID cards of the parents |
 | Certificate (marriage) | 3,000 | 2 | Court marriage contract, ID cards of both spouses |
 
-*(Marriage certificates also require the citizen to be at least 15 years old.)*
+*(Marriage certificates also require the citizen to be at least 18 years old.)*
 
 ### Priority levels (used in `ServiceCounter.callNext()`)
 | Level | Meaning |
