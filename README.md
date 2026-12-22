@@ -61,7 +61,8 @@ Java OOP project: a console application for a civil services office in Hilla. It
 ## 3. How the classes connect
 
 ## UML Class Diagram
-<img width="3686" height="3284" alt="UML-diagram" src="https://github.com/user-attachments/assets/f966d8d4-589e-437d-915f-86038b8bfdec" />
+<img width="3686" height="3284" alt="UML-diagram" src="https://github.com/user-attachments/assets/5cebd968-ab9a-432b-be63-98498d39cde0" />
+
 
 ## Interactive UML Diagram (Mermaid)
 
