@@ -1,1 +1,558 @@
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.Scanner;
 
+class Officer {
+    private int id;
+    private String name;
+    private String password;
+    private boolean isHead;
+    private int requestsOpened = 0;
+
+    public Officer(int id, String name, String password, boolean isHead) {
+        this.id = id;
+        this.name = name;
+        this.password = password;
+        this.isHead = isHead;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public boolean isHead() {
+        return isHead;
+    }
+
+    public int getRequestsOpened() {
+        return requestsOpened;
+    }
+
+    public boolean checkPassword(String attempt) {
+        return password.equals(attempt);
+    }
+
+    public String getPasswordForStorage() {
+        return password;
+    }
+
+    public void countRequest() {
+        requestsOpened++;
+    }
+
+    public String getRole() {
+        if (isHead) {
+            return "Head officer";
+        }
+        return "Officer";
+    }
+
+    public String getInfo() {
+        return "ID " + id + " | " + name + " | " + getRole()
+                + " | requests opened: " + requestsOpened;
+    }
+}
+
+class Office {
+    private CitizenList citizens = new CitizenList();
+    private RequestList requests = new RequestList();
+    private ServiceCounter counter = new ServiceCounter();
+    private Officer[] officers = new Officer[50];
+    private int officerCount = 0;
+    private int nextOfficerId = 1;
+    private int nextCitizenId = 1;
+    private int today = 1;
+
+    public Office() {
+        addOfficer("Ahmed", "1234", true);
+    }
+
+    public CitizenList getCitizens() {
+        return citizens;
+    }
+
+    public RequestList getRequests() {
+        return requests;
+    }
+
+    public int getNextCitizenId() {
+        return nextCitizenId;
+    }
+
+    public int getNextOfficerId() {
+        return nextOfficerId;
+    }
+
+    public void clearOfficers() {
+        officerCount = 0;
+    }
+
+    public void loadOfficer(int id, String name, String password, boolean isHead, int requestsOpened) {
+        if (officerCount == officers.length) {
+            return;
+        }
+        Officer officer = new Officer(id, name, password, isHead);
+        for (int i = 0; i < requestsOpened; i++) {
+            officer.countRequest();
+        }
+        officers[officerCount] = officer;
+        officerCount++;
+    }
+
+    public void restoreState(int today, int nextCitizenId, int nextOfficerId) {
+        this.today = today;
+        this.nextCitizenId = nextCitizenId;
+        this.nextOfficerId = nextOfficerId;
+    }
+
+    public ServiceCounter getCounter() {
+        return counter;
+    }
+
+    public int getToday() {
+        return today;
+    }
+
+    public void startNextDay() {
+        today++;
+        counter.reset();
+    }
+
+    public Officer addOfficer(String name, String password, boolean isHead) {
+        if (officerCount == officers.length) {
+            return null;
+        }
+        Officer officer = new Officer(nextOfficerId, name, password, isHead);
+        officers[officerCount] = officer;
+        officerCount++;
+        nextOfficerId++;
+        return officer;
+    }
+
+    public int getOfficerCount() {
+        return officerCount;
+    }
+
+    public Officer getOfficer(int index) {
+        return officers[index];
+    }
+
+    public Officer findOfficer(int id) {
+        for (int i = 0; i < officerCount; i++) {
+            if (officers[i].getId() == id) {
+                return officers[i];
+            }
+        }
+        return null;
+    }
+
+    public Officer login(int id, String password) {
+        Officer officer = findOfficer(id);
+        if (officer != null && officer.checkPassword(password)) {
+            return officer;
+        }
+        return null;
+    }
+}
+
+class BackRequest extends RuntimeException {
+}
+
+class OfficeStorage {
+    private static final String DATA_FOLDER = "data";
+    private static final String CITIZENS_FILE = DATA_FOLDER + "/citizens.csv";
+    private static final String REQUESTS_FILE = DATA_FOLDER + "/requests.csv";
+    private static final String OFFICERS_FILE = DATA_FOLDER + "/officers.csv";
+    private static final String STATE_FILE = DATA_FOLDER + "/office_state.csv";
+
+    private String clean(String text) {
+        return text.replace(",", " ").trim();
+    }
+
+    public void save(Office office) {
+        File folder = new File(DATA_FOLDER);
+        if (!folder.exists()) {
+            folder.mkdirs();
+        }
+
+        saveCitizens(office.getCitizens());
+        saveRequests(office.getRequests());
+        saveOfficers(office);
+        saveState(office);
+        System.out.println("Data saved to " + DATA_FOLDER + "/ folder.");
+    }
+
+    public void load(Office office) {
+        int loadedCitizens = loadCitizens(office.getCitizens());
+        int loadedRequests = loadRequests(office.getRequests());
+        int loadedOfficers = loadOfficers(office);
+        loadState(office);
+
+        if (loadedCitizens > 0 || loadedRequests > 0 || loadedOfficers > 0) {
+            System.out.println("Loaded from " + DATA_FOLDER + "/: "
+                    + loadedCitizens + " citizens, "
+                    + loadedRequests + " requests, "
+                    + loadedOfficers + " officers (Day " + office.getToday() + ").");
+        }
+    }
+
+    private void saveOfficers(Office office) {
+        try (PrintWriter out = new PrintWriter(new FileWriter(OFFICERS_FILE))) {
+            out.println("id,name,password,isHead,requestsOpened");
+            for (int i = 0; i < office.getOfficerCount(); i++) {
+                Officer o = office.getOfficer(i);
+                out.println(o.getId() + ","
+                        + clean(o.getName()) + ","
+                        + clean(o.getPasswordForStorage()) + ","
+                        + o.isHead() + ","
+                        + o.getRequestsOpened());
+            }
+        } catch (IOException e) {
+            System.out.println("Could not save officers: " + e.getMessage());
+        }
+    }
+
+    private void saveState(Office office) {
+        try (PrintWriter out = new PrintWriter(new FileWriter(STATE_FILE))) {
+            out.println("today,nextCitizenId,nextOfficerId");
+            out.println(office.getToday() + ","
+                    + office.getNextCitizenId() + ","
+                    + office.getNextOfficerId());
+        } catch (IOException e) {
+            System.out.println("Could not save office state: " + e.getMessage());
+        }
+    }
+
+    private int loadOfficers(Office office) {
+        File file = new File(OFFICERS_FILE);
+        if (!file.exists()) {
+            return 0;
+        }
+        int loaded = 0;
+        try (Scanner reader = new Scanner(file)) {
+            if (reader.hasNextLine()) {
+                reader.nextLine();
+            }
+            boolean cleared = false;
+            while (reader.hasNextLine()) {
+                String line = reader.nextLine().trim();
+                if (line.length() == 0) {
+                    continue;
+                }
+                String[] parts = line.split(",", -1);
+                if (parts.length < 5) {
+                    continue;
+                }
+                if (!cleared) {
+                    office.clearOfficers();
+                    cleared = true;
+                }
+                office.loadOfficer(
+                        Integer.parseInt(parts[0]),
+                        parts[1],
+                        parts[2],
+                        Boolean.parseBoolean(parts[3]),
+                        Integer.parseInt(parts[4]));
+                loaded++;
+            }
+        } catch (IOException e) {
+            System.out.println("Could not load officers: " + e.getMessage());
+        }
+        return loaded;
+    }
+
+    private void loadState(Office office) {
+        File file = new File(STATE_FILE);
+        if (!file.exists()) {
+            return;
+        }
+        try (Scanner reader = new Scanner(file)) {
+            if (reader.hasNextLine()) {
+                reader.nextLine();
+            }
+            if (reader.hasNextLine()) {
+                String line = reader.nextLine().trim();
+                if (line.length() > 0) {
+                    String[] parts = line.split(",", -1);
+                    if (parts.length >= 3) {
+                        office.restoreState(
+                                Integer.parseInt(parts[0]),
+                                Integer.parseInt(parts[1]),
+                                Integer.parseInt(parts[2]));
+                    }
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Could not load office state: " + e.getMessage());
+        }
+    }
+}
+
+public class officeconsole3 {
+    private Scanner input = new Scanner(System.in);
+    private Office office = new Office();
+    private OfficeStorage storage = new OfficeStorage();
+    private Officer currentOfficer = null;
+
+    public static void main(String[] args) {
+        officeconsole3 console = new officeconsole3();
+        console.run();
+    }
+
+    public void run() {
+        storage.load(office);
+        boolean programOn = true;
+        while (programOn) {
+            System.out.println();
+            System.out.println("=== Hilla Civil Services Office ===");
+            System.out.println("1) Officer login");
+            System.out.println("0) Shut down the program");
+            int choice = readChoice(0, 1);
+
+            if (choice == 1) {
+                try {
+                    currentOfficer = askLogin();
+                } catch (BackRequest back) {
+                    System.out.println("Login cancelled.");
+                }
+                if (currentOfficer != null) {
+                    officerPage();
+                    currentOfficer = null;
+                }
+            } else {
+                programOn = false;
+            }
+        }
+        storage.save(office);
+        System.out.println("The program is shut down. Goodbye.");
+    }
+
+    private Officer askLogin() {
+        int id = readNumber("Officer ID: ", 1, 999999);
+        String password = readText("Password: ");
+        Officer officer = office.login(id, password);
+        if (officer == null) {
+            System.out.println("Wrong officer ID or password.");
+        } else {
+            System.out.println("Welcome, " + officer.getName() + " (" + officer.getRole() + ").");
+        }
+        return officer;
+    }
+
+    private void officerPage() {
+        boolean loggedIn = true;
+        while (loggedIn) {
+            showMenu();
+            int choice = readChoice(0, 10);
+
+            try {
+                if (choice == 1) {
+                    registerCitizen();
+                } else if (choice == 2) {
+                    openRequest();
+                } else if (choice == 3) {
+                    giveQueueNumber();
+                } else if (choice == 4) {
+                    callNextCitizen();
+                } else if (choice == 5) {
+                    moveRequestForward();
+                } else if (choice == 6) {
+                    showFeeAndDate();
+                } else if (choice == 7) {
+                    searchPage();
+                } else if (choice == 8) {
+                    showReport();
+                } else if (choice == 9) {
+                    startNextDay();
+                } else if (choice == 10) {
+                    officersPage();
+                } else {
+                    loggedIn = false;
+                }
+            } catch (BackRequest back) {
+                System.out.println("Operation cancelled.");
+            }
+        }
+        System.out.println(currentOfficer.getName() + " logged out.");
+    }
+
+    private void showMenu() {
+        System.out.println();
+        System.out.println("---------- Day " + office.getToday() + " | " + currentOfficer.getName()
+                + " (ID " + currentOfficer.getId() + ") ----------");
+        System.out.println("1) Register a citizen");
+        System.out.println("2) Open a request");
+        System.out.println("3) Give a queue number");
+        System.out.println("4) Call the next citizen");
+        System.out.println("5) Move a request to its next stage");
+        System.out.println("6) Show fee and expected ready date");
+        System.out.println("7) Search requests");
+        System.out.println("8) Daily report");
+        System.out.println("9) Start the next day");
+        if (currentOfficer.isHead()) {
+            System.out.println("10) Manage officers (head officer only)");
+        }
+        System.out.println("0) Log out");
+    }
+
+    private void officersPage() {
+        if (!currentOfficer.isHead()) {
+            System.out.println("Only the head officer can manage officers.");
+            return;
+        }
+
+        boolean inPage = true;
+        while (inPage) {
+            System.out.println();
+            System.out.println("---------- Manage officers ----------");
+            System.out.println("1) Add an officer");
+            System.out.println("2) Show all officers");
+            System.out.println("0) Back");
+            int choice = readChoice(0, 2);
+
+            try {
+                if (choice == 1) {
+                    addOfficer();
+                } else if (choice == 2) {
+                    showOfficers();
+                } else {
+                    inPage = false;
+                }
+            } catch (BackRequest back) {
+                System.out.println("Operation cancelled.");
+            }
+        }
+    }
+
+    private void addOfficer() {
+        String name = readName("Officer name: ");
+        String password = readText("Password for this officer: ");
+
+        Officer officer = office.addOfficer(name, password, false);
+        if (officer == null) {
+            System.out.println("The office has too many officers, cannot add more.");
+        } else {
+            System.out.println("Officer added. Officer ID: " + officer.getId()
+                    + " (the officer logs in with this ID and the password)");
+        }
+    }
+
+    private void showOfficers() {
+        System.out.println("Officers (" + office.getOfficerCount() + "):");
+        for (int i = 0; i < office.getOfficerCount(); i++) {
+            System.out.println("  " + office.getOfficer(i).getInfo());
+        }
+    }
+
+    private void openRequest() {
+        String id = readId();
+        Citizen citizen = office.findCitizen(id);
+        if (citizen == null) {
+            System.out.println("Citizen not found. Register the citizen first.");
+            return;
+        }
+
+        int type = readNumber("Type: 1) National ID  2) Passport  3) Certificate: ", 1, 3);
+        int option = 0;
+        if (type == 2) {
+            option = readNumber("1) Normal  2) Urgent: ", 1, 2);
+        } else if (type == 3) {
+            option = readNumber("1) Birth  2) Marriage: ", 1, 2);
+        }
+
+        if (type == 3 && option == 2 && citizen.getAge() < 15) {
+            System.out.println("Request REFUSED. A marriage certificate needs age 15 or older.");
+            return;
+        }
+        if (office.getRequests().hasOpenRequest(id, type, option)) {
+            System.out.println("Request REFUSED. This citizen already has the same request (not delivered yet).");
+            return;
+        }
+
+        ServiceRequest request = office.createRequest(id, type, option, currentOfficer.getId());
+
+        DocumentChecklist checklist = new DocumentChecklist(request.requiredDocuments());
+        System.out.println("Documents needed for " + request.typeName() + ":");
+        for (int i = 0; i < checklist.getCount(); i++) {
+            System.out.println("  - " + checklist.getDocument(i));
+        }
+        for (int i = 0; i < checklist.getCount(); i++) {
+            boolean answer = readYesNo("Does the citizen have \"" + checklist.getDocument(i) + "\"? (y/n): ");
+            checklist.setHas(i, answer);
+        }
+
+        if (!checklist.isComplete()) {
+            System.out.println("Request REFUSED. Missing documents:" + checklist.missingText());
+            return;
+        }
+
+        if (office.submitRequest(request)) {
+            currentOfficer.countRequest();
+            System.out.println("Request opened. Request number: " + request.getNumber());
+            System.out.println("Fee: " + request.fee() + " IQD");
+            System.out.println("Expected ready date: " + request.expectedReadyText());
+        } else {
+            System.out.println("The office is full, cannot open the request.");
+        }
+    }
+
+    private void startNextDay() {
+        if (!readYesNo("End Day " + office.getToday() + " and start the next day? (y/n): ")) {
+            return;
+        }
+        showReport();
+        office.startNextDay();
+        System.out.println();
+        System.out.println("Now it is Day " + office.getToday() + ".");
+
+        RequestList requests = office.getRequests();
+        for (int i = 0; i < requests.getCount(); i++) {
+            ServiceRequest request = requests.get(i);
+            if (request.updateByTime(office.getToday())) {
+                System.out.println("Request #" + request.getNumber() + " is now: " + request.statusName());
+                if (request.getStatus() == 3) {
+                    sendReadyMessage(request);
+                }
+            }
+        }
+    }
+
+    private String readAnswer(String prompt) {
+        System.out.print(prompt);
+        String text = input.nextLine().trim();
+        if (text.equals("0")) {
+            throw new BackRequest();
+        }
+        return text;
+    }
+
+    private int readChoice(int min, int max) {
+        while (true) {
+            System.out.print("Choose: ");
+            String text = input.nextLine().trim();
+            if (isDigits(text) && text.length() <= 9) {
+                int number = Integer.parseInt(text);
+                if (number >= min && number <= max) {
+                    return number;
+                }
+            }
+            System.out.println("Please enter a number from " + min + " to " + max + ".");
+        }
+    }
+
+    private String readText(String prompt) {
+        while (true) {
+            String text = readAnswer(prompt);
+            if (text.length() > 0) {
+                return text;
+            }
+            System.out.println("This cannot be empty.");
+        }
+    }
+}
