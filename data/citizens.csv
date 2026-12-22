@@ -1,0 +1,13 @@
+id,name,age,hasDisability,ticketDay
+1,Ali Kareem,67,false,1
+2,Fatima Hassan,29,false,1
+3,Mohammed Jabbar,45,true,1
+4,Zainab Abbas,34,false,2
+5,Hussein Kadhim,72,true,2
+6,Maryam Salman,22,false,2
+7,Omar Tariq,51,false,3
+8,Noor Al-Huda,38,true,3
+9,Mustafa Sadiq,61,false,3
+10,Huda Mahdi,26,false,3
+11,Sajjad Nouri,40,false,3
+12,Amina Rashid,64,false,3
