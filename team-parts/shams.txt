@@ -1,0 +1,237 @@
+class Citizen {
+    private String id;
+    private String name;
+    private int age;
+    private boolean hasDisability;
+    private int ticketDay = 0;
+
+    public Citizen(String id, String name, int age, boolean hasDisability) {
+        this.id = id;
+        this.name = name;
+        this.age = age;
+        this.hasDisability = hasDisability;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public int getAge() {
+        return age;
+    }
+
+    public boolean hasDisability() {
+        return hasDisability;
+    }
+
+    public int getTicketDay() {
+        return ticketDay;
+    }
+
+    public void setTicketDay(int day) {
+        ticketDay = day;
+    }
+
+    public int priorityLevel() {
+        int level = 0;
+        if (age >= 60) {
+            level++;
+        }
+        if (hasDisability) {
+            level++;
+        }
+        return level;
+    }
+
+    public String getInfo() {
+        String text = id + " | " + name + " | age " + age;
+        if (hasDisability) {
+            text = text + " | has a disability";
+        }
+        if (priorityLevel() > 0) {
+            text = text + " | PRIORITY";
+        }
+        return text;
+    }
+}
+
+class CitizenList {
+    private Citizen[] citizens = new Citizen[200];
+    private int count = 0;
+
+    public int getCount() {
+        return count;
+    }
+
+    public Citizen get(int index) {
+        return citizens[index];
+    }
+
+    public Citizen find(String id) {
+        for (int i = 0; i < count; i++) {
+            if (citizens[i].getId().equals(id)) {
+                return citizens[i];
+            }
+        }
+        return null;
+    }
+
+    public boolean add(Citizen citizen) {
+        if (count == citizens.length) {
+            return false;
+        }
+        if (find(citizen.getId()) != null) {
+            return false;
+        }
+        citizens[count] = citizen;
+        count++;
+        return true;
+    }
+}
+
+class Office {
+    public Citizen registerCitizen(String name, int age, boolean disability) {
+        Citizen citizen = new Citizen(String.valueOf(nextCitizenId), name, age, disability);
+        if (citizens.add(citizen)) {
+            nextCitizenId++;
+            return citizen;
+        }
+        return null;
+    }
+
+    public Citizen findCitizen(String id) {
+        return citizens.find(id);
+    }
+}
+
+class OfficeStorage {
+    private void saveCitizens(CitizenList citizens) {
+        try (PrintWriter out = new PrintWriter(new FileWriter(CITIZENS_FILE))) {
+            out.println("id,name,age,hasDisability,ticketDay");
+            for (int i = 0; i < citizens.getCount(); i++) {
+                Citizen c = citizens.get(i);
+                out.println(clean(c.getId()) + ","
+                        + clean(c.getName()) + ","
+                        + c.getAge() + ","
+                        + c.hasDisability() + ","
+                        + c.getTicketDay());
+            }
+        } catch (IOException e) {
+            System.out.println("Could not save citizens: " + e.getMessage());
+        }
+    }
+
+    private int loadCitizens(CitizenList citizens) {
+        File file = new File(CITIZENS_FILE);
+        if (!file.exists()) {
+            return 0;
+        }
+        int loaded = 0;
+        try (Scanner reader = new Scanner(file)) {
+            if (reader.hasNextLine()) {
+                reader.nextLine();
+            }
+            while (reader.hasNextLine()) {
+                String line = reader.nextLine().trim();
+                if (line.length() == 0) {
+                    continue;
+                }
+                String[] parts = line.split(",", -1);
+                if (parts.length < 5) {
+                    continue;
+                }
+                Citizen citizen = new Citizen(
+                        parts[0],
+                        parts[1],
+                        Integer.parseInt(parts[2]),
+                        Boolean.parseBoolean(parts[3]));
+                citizen.setTicketDay(Integer.parseInt(parts[4]));
+                if (citizens.add(citizen)) {
+                    loaded++;
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Could not load citizens: " + e.getMessage());
+        }
+        return loaded;
+    }
+}
+
+public class officeconsole3 {
+    private void registerCitizen() {
+        System.out.println("(Type 0 at any question to go back.)");
+        String name = readName("Name: ");
+        int age = readNumber("Age: ", 1, 120);
+        boolean disability = readYesNo("Does the citizen have a disability? (y/n): ");
+
+        Citizen citizen = office.registerCitizen(name, age, disability);
+        if (citizen == null) {
+            System.out.println("The office is full, cannot register.");
+        } else {
+            System.out.println("Registered: " + citizen.getInfo());
+        }
+    }
+
+    private boolean isDigits(String text) {
+        if (text.length() == 0) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String readId() {
+        while (true) {
+            String text = readAnswer("Citizen ID (digits only, 0 = back): ");
+            if (isDigits(text)) {
+                return text;
+            }
+            System.out.println("The ID must contain digits only.");
+        }
+    }
+
+    private String readName(String prompt) {
+        while (true) {
+            String text = readText(prompt);
+            if (text.matches("[\\p{L}\\p{M} .'-]+") && text.matches(".*\\p{L}.*")) {
+                return text;
+            }
+            System.out.println("A name must contain letters, not numbers or symbols (0 = back).");
+        }
+    }
+
+    private int readNumber(String prompt, int min, int max) {
+        while (true) {
+            String text = readAnswer(prompt);
+            if (isDigits(text) && text.length() <= 9) {
+                int number = Integer.parseInt(text);
+                if (number >= min && number <= max) {
+                    return number;
+                }
+            }
+            System.out.println("Please enter a number from " + min + " to " + max + " (0 = back).");
+        }
+    }
+
+    private boolean readYesNo(String prompt) {
+        while (true) {
+            String text = readAnswer(prompt).toLowerCase();
+            if (text.equals("y") || text.equals("yes")) {
+                return true;
+            }
+            if (text.equals("n") || text.equals("no")) {
+                return false;
+            }
+            System.out.println("Please type y or n (0 = back).");
+        }
+    }
+}
