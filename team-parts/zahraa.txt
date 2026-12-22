@@ -1,0 +1,243 @@
+class RequestList {
+    private ServiceRequest[] requests = new ServiceRequest[1000];
+    private int count = 0;
+
+    public int getCount() {
+        return count;
+    }
+
+    public ServiceRequest get(int index) {
+        return requests[index];
+    }
+
+    public int nextNumber() {
+        return count + 1;
+    }
+
+    public boolean add(ServiceRequest request) {
+        if (count == requests.length) {
+            return false;
+        }
+        requests[count] = request;
+        count++;
+        return true;
+    }
+
+    public ServiceRequest find(int number) {
+        for (int i = 0; i < count; i++) {
+            if (requests[i].getNumber() == number) {
+                return requests[i];
+            }
+        }
+        return null;
+    }
+
+    public boolean hasOpenRequest(String citizenId, int type, int option) {
+        for (int i = 0; i < count; i++) {
+            ServiceRequest r = requests[i];
+
+            boolean sameKind = r.getType() == type && (type != 3 || r.getOption() == option);
+            if (r.getCitizenId().equals(citizenId) && sameKind && r.getStatus() != 4) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ServiceRequest[] findByCitizen(String citizenId) {
+        int found = 0;
+        for (int i = 0; i < count; i++) {
+            if (requests[i].getCitizenId().equals(citizenId)) {
+                found++;
+            }
+        }
+
+        ServiceRequest[] result = new ServiceRequest[found];
+        int position = 0;
+        for (int i = 0; i < count; i++) {
+            if (requests[i].getCitizenId().equals(citizenId)) {
+                result[position] = requests[i];
+                position++;
+            }
+        }
+        return result;
+    }
+}
+
+class Report {
+    public void show(RequestList requests, ServiceCounter counter, int today) {
+        int[] countByType = new int[4];
+        int totalRequests = 0;
+        int totalFees = 0;
+
+        for (int i = 0; i < requests.getCount(); i++) {
+            ServiceRequest request = requests.get(i);
+            if (request.getDayReceived() == today) {
+                totalRequests++;
+                countByType[request.getType()]++;
+                totalFees = totalFees + request.fee();
+            }
+        }
+
+        System.out.println();
+        System.out.println("===== Daily report (Day " + today + ") =====");
+        System.out.println("Total requests: " + totalRequests);
+        System.out.println("  National ID : " + countByType[1]);
+        System.out.println("  Passport    : " + countByType[2]);
+        System.out.println("  Certificate : " + countByType[3]);
+        System.out.println("Fees collected: " + totalFees + " IQD");
+        System.out.println("People waiting in the queue: " + counter.getWaitingCount());
+    }
+}
+
+class Office {
+    public ServiceRequest createRequest(String citizenId, int type, int option, int officerId) {
+        return new ServiceRequest(requests.nextNumber(), citizenId, type, option, today, officerId);
+    }
+
+    public boolean submitRequest(ServiceRequest request) {
+        if (!requests.add(request)) {
+            return false;
+        }
+
+        if (citizens.find(request.getCitizenId()).getTicketDay() == today) {
+            request.start(today);
+        }
+        return true;
+    }
+
+    public ServiceRequest findRequest(int number) {
+        return requests.find(number);
+    }
+
+    public ServiceRequest[] findRequestsOfCitizen(String citizenId) {
+        return requests.findByCitizen(citizenId);
+    }
+}
+
+class OfficeStorage {
+    private void saveRequests(RequestList requests) {
+        try (PrintWriter out = new PrintWriter(new FileWriter(REQUESTS_FILE))) {
+            out.println("number,citizenId,type,option,status,dayReceived,dayStarted,officerId");
+            for (int i = 0; i < requests.getCount(); i++) {
+                ServiceRequest r = requests.get(i);
+                out.println(r.getNumber() + ","
+                        + clean(r.getCitizenId()) + ","
+                        + r.getType() + ","
+                        + r.getOption() + ","
+                        + r.getStatus() + ","
+                        + r.getDayReceived() + ","
+                        + r.getDayStarted() + ","
+                        + r.getOfficerId());
+            }
+        } catch (IOException e) {
+            System.out.println("Could not save requests: " + e.getMessage());
+        }
+    }
+
+    private int loadRequests(RequestList requests) {
+        File file = new File(REQUESTS_FILE);
+        if (!file.exists()) {
+            return 0;
+        }
+        int loaded = 0;
+        try (Scanner reader = new Scanner(file)) {
+            if (reader.hasNextLine()) {
+                reader.nextLine();
+            }
+            while (reader.hasNextLine()) {
+                String line = reader.nextLine().trim();
+                if (line.length() == 0) {
+                    continue;
+                }
+                String[] parts = line.split(",", -1);
+                if (parts.length < 8) {
+                    continue;
+                }
+                ServiceRequest request = new ServiceRequest(
+                        Integer.parseInt(parts[0]),
+                        parts[1],
+                        Integer.parseInt(parts[2]),
+                        Integer.parseInt(parts[3]),
+                        Integer.parseInt(parts[5]),
+                        Integer.parseInt(parts[7]));
+                request.restoreState(
+                        Integer.parseInt(parts[4]),
+                        Integer.parseInt(parts[6]));
+                if (requests.add(request)) {
+                    loaded++;
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Could not load requests: " + e.getMessage());
+        }
+        return loaded;
+    }
+}
+
+public class officeconsole3 {
+    private void searchPage() {
+        boolean inPage = true;
+        while (inPage) {
+            System.out.println();
+            System.out.println("---------- Search requests ----------");
+            System.out.println("1) Search by citizen ID");
+            System.out.println("2) Search by request number");
+            System.out.println("0) Back");
+            int choice = readChoice(0, 2);
+
+            try {
+                if (choice == 1) {
+                    searchByCitizen();
+                } else if (choice == 2) {
+                    searchByNumber();
+                } else {
+                    inPage = false;
+                }
+            } catch (BackRequest back) {
+                System.out.println("Operation cancelled.");
+            }
+        }
+    }
+
+    private void searchByCitizen() {
+        String id = readId();
+        Citizen citizen = office.findCitizen(id);
+        if (citizen != null) {
+            System.out.println("Citizen: " + citizen.getInfo());
+        }
+        ServiceRequest[] found = office.findRequestsOfCitizen(id);
+        if (found.length == 0) {
+            System.out.println("No requests found for this citizen ID.");
+        }
+        for (int i = 0; i < found.length; i++) {
+            System.out.println(found[i].getInfo());
+        }
+    }
+
+    private void searchByNumber() {
+        int number = readNumber("Request number: ", 1, 999999);
+        ServiceRequest request = office.findRequest(number);
+        if (request == null) {
+            System.out.println("Request not found.");
+        } else {
+            System.out.println(request.getInfo());
+        }
+    }
+
+    private void showFeeAndDate() {
+        int number = readNumber("Request number: ", 1, 999999);
+        ServiceRequest request = office.findRequest(number);
+        if (request == null) {
+            System.out.println("Request not found.");
+            return;
+        }
+        System.out.println("Fee: " + request.fee() + " IQD");
+        System.out.println("Expected ready date: " + request.expectedReadyText());
+    }
+
+    private void showReport() {
+        Report report = new Report();
+        report.show(office.getRequests(), office.getCounter(), office.getToday());
+    }
+}
