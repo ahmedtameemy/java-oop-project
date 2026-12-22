@@ -23,8 +23,6 @@ Java OOP project: a console application for a civil services office in Hilla. It
 5. [Class by class breakdown](#5-class-by-class-breakdown)
 6. [Presentation guide: method-by-method assignment](#6-presentation-guide-method-by-method-assignment)
 7. [How to compile and run](#7-how-to-compile-and-run)
-8. [Demo walkthrough](#8-demo-walkthrough)
-9. [Quick test checklist](#9-quick-test-checklist)
 
 ---
 
@@ -70,10 +68,10 @@ Java OOP project: a console application for a civil services office in Hilla. It
 ```mermaid
 classDiagram
     class officeconsole3 {
-        +Scanner input
-        +Office office
-        +OfficeStorage storage
-        +Officer currentOfficer
+        -Scanner input
+        -Office office
+        -OfficeStorage storage
+        -Officer currentOfficer
         +main(String[] args) void
         +run() void
         +officerPage() void
@@ -97,7 +95,7 @@ classDiagram
         +getCounter() ServiceCounter
         +getToday() int
         +startNextDay() void
-        +addOfficer(String name, String pw, boolean isHead) void
+        +addOfficer(String name, String pw, boolean isHead) Officer
         +getOfficerCount() int
         +getOfficer(int idx) Officer
         +findOfficer(int id) Officer
@@ -106,14 +104,14 @@ classDiagram
     }
 
     class OfficeStorage {
-        +String DATA_FOLDER
-        +String CITIZENS_FILE
-        +String REQUESTS_FILE
-        +String OFFICERS_FILE
-        +String STATE_FILE
+        -String DATA_FOLDER
+        -String CITIZENS_FILE
+        -String REQUESTS_FILE
+        -String OFFICERS_FILE
+        -String STATE_FILE
         +save(Office office) void
         +load(Office office) void
-        +clean(String s) String
+        -clean(String s) String
     }
 
     class Citizen {
@@ -210,7 +208,7 @@ classDiagram
 
     class DocumentChecklist {
         -String[] documents
-        -boolean[] hasDoc
+        -boolean[] hasIt
         +getCount() int
         +getDocument(int index) String
         +setHas(int index, boolean val) void
@@ -319,3 +317,4 @@ Instead of real calendar dates, the office tracks a day counter (Day 1, Day 2, .
 ```bash
 javac officeconsole3.java
 java officeconsole3
+```
